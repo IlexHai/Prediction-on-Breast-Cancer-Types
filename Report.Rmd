@@ -12,8 +12,10 @@ geometry: margin=1in
 bibliography: refs.bib
 ---
 
-# Link to Github Repository
+# Link to Github Repository and Group Member Contributions
 https://github.com/IlexHai/Prediction-on-Breast-Cancer-Types.git
+
+Author contributions: Haowen Wu was responsible for data collection and preprocessing. Haoyang Zhou and NandHana Nambi carried out the model development, performance evaluation, and visualization. All three authors contributed equally to writing and revising the final report.
 
 # Abstract
 
