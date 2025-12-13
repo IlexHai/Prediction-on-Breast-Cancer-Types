@@ -1,0 +1,1072 @@
+---
+title: "Supplementary Material for the project"
+author:
+  - "Haoyang Zhou"
+  - "Haowen Wu"
+  - "Nandhana Nambi"
+output:
+  pdf_document:
+    number_sections: false
+    latex_engine: xelatex
+    toc: false
+fontsize: 11pt
+geometry: margin=1in
+---
+# Additional Methods
+To identify a parsimonious set of informative predictors for breast cancer diagnosis, we fitted an L1-penalized
+logistic regression (LASSO) model on the training data. Let $y_i$ denote the malignant indicator and $\mathbf{x}_i$
+the vector of standardized features. LASSO estimates the regression coefficients $\beta$ by minimizing the binomial
+deviance with an $\ell_1$ penalty
+\[\min_{\boldsymbol\beta} \{deviance(\boldsymbol \beta) + \lambda \sum_j |\beta_j|\}\]
+which shrinks small coefficients exactly to zero and thus performs embedded variable selection.
+Ridge regression ($\alpha = 0$) uses an $\ell_2$ penalty and mainly stabilizes coefficients in the presence of multicollinearity without setting them to zero, whereas the elastics net ($\alpha$ = 0.5) combines $\ell_1$ and $\ell_2$ pnealties to handle groups of correlated predictors. For all three models we used the 10-fold cross-validation to choose the tuning parameter. We primarily report results at the “1-SE” value $\lambda_{1se}$ corresponding to the most regularized model
+whose cross-validated deviance lies within one standard error of the minimum, in order to favor simpler and more interpretable solutions.
+
+In addition, we fitted a Random Forest model for classification using the subset of predictors selected by the LASSO. The forest was trained on the training set with 500 trees and a $m_{try} = \sqrt{p}$ for the number of variables considered as each split.
+
+For comparison, we also fitted an unpenalized logistic regression model including all predictors. However, the full model exhibited signs of quasi-complete separation (fitted probabilities approaching 0 or 1), suggesting unstable coefficient estimates. Therefore, our main inference and prediction rely on penalized and nonlinear models rather than the full logistic regression.
+
+Model performance was primarily assessed on an independent 20% test set that was held out after all preprocessing. For each model we computed overall accuracy, sensitivity, specificity, and the area under the receiver operating characteristic curve (AUC). ROC curves and AUCs were obtained using the pROC package. In addition, we summarized precision–recall performance using the area under the precision–recall curve.
+
+To obtain a more stable internal estimate of discrimination, we also performed repeated stratified 5-fold cross-validation on the training set. Within each of 20 repetitions, we created five folds separately among benign and malignant cases to preserve class balance, and in turn used four folds for model fitting and the
+remaining fold for validation. For every fold we fitted (i) the full logistic regression model, (ii) the LASSO logistic model with the penalty parameter chosen by 10-fold cross-validation at $\lambda_{1se}$, and (iii) the randomforest model using the eight LASSO-selected predictors. Accuracy, sensitivity, specificity, and AUC were recorded on the validation fold, and then averaged across the 20 × 5 = 100 fits per model.
+
+To formally compare discrimination between models on the test set, we used DeLong’s test for two correlated ROC curves. For each pair of classifiers we obtained the estimated AUC difference, its 95% confidence interval, and a two-sided p-value. Because AUC summarizes ranking performance only, we additionally compared classification accuracy at a fixed probability cutoff. For this purpose we used McNemar’s test applied to the $2\times 2$ table of paired correct/incorrect predictions for each patient. An analogous McNemar analysis restricted to benign cases was used to compare specificity between models.
+
+For threshold selection of the final LASSO model, our primary decision rule used the conventional cutoff of 0.5 on the predicted probability of malignancy. As a data-driven alternative, we also computed the cutoff that maximizes the Youden index (sensitivity + specificity − 1) along the ROC curve. In a clinically
+motivated sensitivity analysis we derived the smallest cutoff that achieved at least 95% sensitivity and, among those, chose the threshold with the highest specificity. For each of these thresholds we recomputed accuracy, sensitivity, and specificity on the test set. Finally, we evaluated potential clinical utility using decision-curve analysis: for threshold probabilities $p_t \in [0.05, 0.50]$ we calculated the net benefit
+\[NB(p_t) = \frac{TP}{n}-\frac{FP}{n}\frac{p_t}{1-p_t}\]
+and plotted net-benefit curves for the LASSO model relative to “treat all” and “treat none” strategies.
+
+To assess the stability of model performance and feature selection, we carried out a non-parametric bootstrap on the training data. We generated $B = 200$ bootstrap samples by resampling patients with replacement. For each bootstrap sample we re-fitted (i) the LASSO logistic regression with $\lambda_{1se}$ selected within the bootstrap sample, (ii) the full logistic regression model, and (iii) the random-forest model using the eight pre-selected predictors. AUC was evaluated on the fixed test set for all three models. We then summarized the bootstrap distribution of AUC using the mean and the empirical 2.5th and 97.5th percentiles as a percentile-based 95% confidence interval. For the LASSO fits, we further recorded which predictors had non-zero coefficients in each bootstrap sample and computed the selection frequency for every variable to quantify how consistently it was chosen across resamples.
+
+We also examined robustness to measurement error. Based on the bootstrap selection frequencies, we identified the ten most influential predictors and added multiplicative Gaussian noise to these variables. Specifically, for each of $B = 100$ replicates we perturbed the selected features by multiplying them by $(1 + \epsilon)$ where $\epsilon \sim N(0, 0.10^2)$ and $N(0, 0.30^2)$. These noise are added in the training set before refitting the LASSO model and in the test set when generating predictions from the original LASSO model respectively. For each replicate we recomputed the test-set AUC, yielding a distribution of AUC values under noisy measurements.
+
+Finally, we investigated the impact of missing data and different imputation strategies. Starting from the complete training set, we introduced artificial missingness in all numeric predictors through a combination of 5% missing completely at random (MCAR) and approximately 5% missing at random (MAR). MCAR values were generated by independently setting each entry to missing with probability 0.05. For MAR, the probability of being missing was allowed to depend on a scaled version of radius_mean, with subjectspecific probabilities ranging between 0.05 and 0.10. On this incomplete dataset we considered three analysis strategies:
+
+Complete-case analysis: dropping all patients with at least one missing value before fitting the LASSO model;
+
+Mean imputation: replacing each missing value by the mean of that variable in the training set and then fitting LASSO;
+
+Multiple imputation (MICE): applying the mice algorithm with one imputed dataset (five iterations) to fill in missing values, followed by LASSO fitting.
+
+For each strategy we tuned $\lambda$ by 10-fold cross-validation within the corresponding training data, predicted on the original complete test set, and computed accuracy and AUC.
+
+# Additional Figures
+```{r,echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
+# 1. Load packages & read data
+library(tidyverse)
+library(reshape2)
+library(corrplot)
+library(ggplot2)
+library(pROC)
+library(PRROC)
+library(glmnet)
+library(randomForest)
+library(dplyr)
+library(knitr)
+library(caret)
+library(stats)
+
+df <- read.csv("data.csv")
+
+# Check structure
+str(df)
+```
+
+```{r, echo = FALSE, include=FALSE}
+# 2. Remove id (non-informative) and X (all NA)
+df <- df %>% select(-id, -X)
+```
+
+```{r, echo=FALSE, include=FALSE}
+# 3. Convert diagnosis to factor and numeric encoding
+df$diagnosis <- factor(df$diagnosis, levels = c("B", "M"))
+df$diagnosis_num <- ifelse(df$diagnosis == "M", 1, 0)
+```
+
+```{r,echo=FALSE,out.width='40%', fig.align='center', include=FALSE}
+# 5. Exploratory Data Analysis: histograms
+
+numeric_vars <- df %>% select(-diagnosis)
+df_melt <- melt(numeric_vars)
+
+ggplot(df_melt, aes(value)) +
+  geom_histogram(bins = 30) +
+  facet_wrap(~variable, scales = "free") +
+  theme_bw()
+```
+
+```{r, echo=FALSE, include=FALSE}
+# 6. Standardize numeric features using Z-score
+
+num_cols <- names(df)[!(names(df) %in% c("diagnosis", "diagnosis_num"))]
+
+df_scaled <- df
+df_scaled[ , num_cols] <- scale(df[ , num_cols])
+```
+
+```{r, echo=FALSE,include=FALSE}
+# 7. Remove _se variables to reduce multicollinearity
+
+df_clean <- df_scaled %>% 
+  select(diagnosis, diagnosis_num,
+         ends_with("mean"),
+         ends_with("worst"))
+```
+
+```{r, echo=FALSE,include=FALSE}
+# 8. Train-test split (80/20)
+
+set.seed(625)
+idx <- sample(1:nrow(df_clean), size = 0.8 * nrow(df_clean))
+
+train <- df_clean[idx, ]
+test  <- df_clean[-idx, ]
+```
+## Figure S1. Correlation heatmap for selected predictors
+```{r,echo = FALSE, fig.width=4, fig.height=3,out.width='40%', fig.align='center'}
+# 9. Correlation heatmap for selected predictors
+
+corr_mat <- cor(df_clean %>% select(-diagnosis, -diagnosis_num))
+corrplot(corr_mat, method = "color", tl.cex = 0.6)
+```
+
+## Figure S2. Scree plot to examine explained variance
+```{r, echo=FALSE, include=FALSE}
+# A1. Run PCA on cleaned dataset (excluding labels)
+
+pca_data <- df_clean %>% 
+  select(-diagnosis, -diagnosis_num)
+
+pca <- prcomp(pca_data, scale = FALSE)   # already standardized earlier
+
+summary(pca)
+```
+
+```{r, echo=FALSE, out.width='40%', fig.align='center'}
+# A2. Scree plot to examine explained variance
+
+eigenvalues <- pca$sdev^2
+variance_explained <- eigenvalues / sum(eigenvalues)
+
+plot(variance_explained[1:10],
+     type = "b",
+     pch = 19,
+     xlab = "Principal Component",
+     ylab = "Proportion of Variance Explained",
+     main = "Scree Plot")
+```
+
+## Figure S3. PCA loading plot for the first two PCs
+```{r,echo =FALSE ,out.width='40%', fig.align='center'}
+# A4. PCA loading plot for the first two PCs
+
+loadings <- as.data.frame(pca$rotation[, 1:2])
+loadings$feature <- rownames(loadings)
+
+ggplot(loadings, aes(PC1, PC2, label = feature)) +
+  geom_point(color = "blue") +
+  geom_text(size = 3, vjust = -0.5) +
+  theme_bw() +
+  labs(title = "PCA Loadings for PC1 and PC2")
+```
+## Figure S4 Boxplot for each feature grouped by diagnosis
+```{r,echo = FALSE, fig.width=5, fig.height=5,out.width='40%', fig.align='center'}
+# B1. Boxplot for each feature grouped by diagnosis
+
+df_long <- df_clean %>% 
+  select(-diagnosis_num) %>% 
+  gather(feature, value, -diagnosis)
+
+ggplot(df_long, aes(x = diagnosis, y = value, fill = diagnosis)) +
+  geom_boxplot(outlier.size = 0.8) +
+  facet_wrap(~ feature, scales = "free", ncol = 4) +
+  theme_bw() +
+  theme(legend.position = "none") +
+  labs(title = "Boxplots of Features by Diagnosis")
+```
+
+```{r,echo=FALSE, include=FALSE}
+#Feature selection, model buidling, model evaluation
+str(train)
+table(train$diagnosis)
+table(train$diagnosis_num)
+```
+
+```{r,echo=FALSE, include=FALSE}
+
+# X, y for training
+x_train <- as.matrix(
+  subset(train, select = -c(diagnosis, diagnosis_num))
+)
+y_train <- train$diagnosis_num
+
+x_test <- as.matrix(
+  subset(test, select = -c(diagnosis, diagnosis_num))
+)
+y_test <- test$diagnosis_num
+```
+## Figure S5. 10-fold cross-validated binomial deviance
+```{r, echo=FALSE, out.width='40%', fig.align='center'}
+set.seed(625)
+
+cv_lasso <- cv.glmnet(
+  x_train, y_train,
+  family = "binomial",
+  alpha  = 1,        # LASSO
+  nfolds = 10
+)
+
+plot(cv_lasso)
+lambda_min <- cv_lasso$lambda.min
+lambda_1se <- cv_lasso$lambda.1se  # sparse solution
+```
+
+## Figure S6. 8 Variables selected by Random Forest
+```{r, include=FALSE}
+#Penalized LASSO logistics regression model (compare 3 different lambdas)
+lambda_seq <- cv_lasso$lambda
+
+lambda_weak   <- lambda_min
+lambda_mid    <- lambda_1se
+
+# Use 5 units right of the 1se as a strogner penalty
+index_1se    <- which(lambda_seq == lambda_1se)
+index_strong <- min(index_1se + 5, length(lambda_seq))
+lambda_strong <- lambda_seq[index_strong]
+
+coef_weak <- coef(cv_lasso, s = lambda_weak)
+coef_mid <- coef(cv_lasso, s = lambda_mid)
+coef_strong <- coef(cv_lasso, s = lambda_strong)
+lasso_model <- cv_lasso
+```
+
+```{r, echo=FALSE, include = FALSE}
+nonzero_idx  <- which(coef_mid != 0)
+selected_vars <- rownames(coef_mid)[nonzero_idx]
+
+selected_vars <- setdiff(selected_vars, "(Intercept)")
+```
+
+```{r, echo=FALSE, out.width='40%', fig.align='center'}
+#Nonlinear Model: Random Forest
+library(randomForest)
+
+set.seed(123)
+train_sel <- train[, c("diagnosis", selected_vars)]
+
+rf_fit <- randomForest(
+  diagnosis ~ .,
+  data       = train_sel,
+  ntree      = 500,
+  mtry       = floor(sqrt(length(selected_vars))),
+  importance = TRUE
+)
+
+varImpPlot(rf_fit)
+```
+## Figure S7
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
+#Baseline logistic regression model
+#use all predictors（except diagnosis_num）
+full_formula <- diagnosis ~ . - diagnosis_num
+
+logit_full <- glm(
+  full_formula,
+  data   = train,
+  family = binomial
+)
+```
+
+```{r, include=FALSE}
+#For comparison of LASSO
+# Ridge model
+ridge_model <- cv.glmnet(
+  x_train, y_train,
+  family = "binomial",
+  alpha  = 0,      # ridge
+  nfolds = 10
+)
+lambda_ridge <- ridge_model$lambda.1se
+
+# Elastic net model
+Elastic_net <- cv.glmnet(
+  x_train, y_train,
+  family = "binomial",
+  alpha  = 0.5, #between ridge and LASSO
+  nfolds = 10
+)
+lambda_elastic <- Elastic_net$lambda.1se
+```
+
+```{r, include=FALSE}
+#Penalized LASSO logistics regression model (compare 3 different lambdas)
+lambda_seq <- cv_lasso$lambda
+
+lambda_weak   <- lambda_min
+lambda_mid    <- lambda_1se
+
+# Use 5 units right of the 1se as a strogner penalty
+index_1se    <- which(lambda_seq == lambda_1se)
+index_strong <- min(index_1se + 5, length(lambda_seq))
+lambda_strong <- lambda_seq[index_strong]
+
+coef_weak <- coef(cv_lasso, s = lambda_weak)
+coef_mid <- coef(cv_lasso, s = lambda_mid)
+coef_strong <- coef(cv_lasso, s = lambda_strong)
+lasso_model <- cv_lasso
+```
+
+```{r, include=FALSE}
+eval_metrics <- function(prob, y_true, threshold = 0.5) {
+  pred <- ifelse(prob >= threshold, 1, 0)
+  
+  tp <- sum(pred == 1 & y_true == 1) #true positive
+  tn <- sum(pred == 0 & y_true == 0) #true negative
+  fp <- sum(pred == 1 & y_true == 0) #false positive
+  fn <- sum(pred == 0 & y_true == 1) #false negative
+  
+  accuracy  <- (tp + tn) / (tp + tn + fp + fn)
+  sensitivity <- tp / (tp + fn)
+  specificity <- tn / (tn + fp)
+  
+  roc_obj <- roc(y_true, prob)
+  auc_val <- as.numeric(auc(roc_obj))
+  
+  list(
+    accuracy  = accuracy,
+    sensitivity = sensitivity,
+    specificity = specificity,
+    auc  = auc_val,
+    roc  = roc_obj
+  )
+}
+```
+
+```{r, include=FALSE}
+get_pr <- function(prob, y_true) {
+  pr <- pr.curve(
+    scores.class0 = prob[y_true == 1],
+    scores.class1 = prob[y_true == 0],
+    curve = TRUE
+  )
+  pr
+}
+```
+
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+## (1) Baseline logistic
+prob_full <- predict(logit_full, newdata = test, type = "response")
+m_full <- eval_metrics(prob_full, y_test)
+pr_full <- get_pr(prob_full, y_test)
+
+## (2) LASSO logistic - weak penalty
+prob_lasso_weak <- as.numeric(
+  predict(lasso_model, newx = x_test, s = lambda_weak, type = "response")
+)
+m_lasso_weak <- eval_metrics(prob_lasso_weak, y_test)
+pr_lasso_weak <- get_pr(prob_lasso_weak, y_test)
+
+## (3) LASSO logistic - mid penalty
+prob_lasso_mid <- as.numeric(
+  predict(lasso_model, newx = x_test, s = lambda_mid, type = "response")
+)
+m_lasso_mid <- eval_metrics(prob_lasso_mid, y_test)
+pr_lasso_mid <- get_pr(prob_lasso_mid, y_test)
+
+## (4) LASSO logistic - strong penalty
+prob_lasso_strong <- as.numeric(
+  predict(lasso_model, newx = x_test, s = lambda_strong, type = "response")
+)
+m_lasso_strong <- eval_metrics(prob_lasso_strong, y_test)
+pr_lasso_strong <- get_pr(prob_lasso_strong, y_test)
+
+## (5) Ridge model
+prob_ridge <- as.numeric(
+  predict(ridge_model, newx = x_test, s = lambda_ridge, type = "response")
+)
+m_ridge <- eval_metrics(prob_ridge, y_test)
+pr_ridge <- get_pr(prob_ridge, y_test)
+
+## (6) Elastic net
+prob_elastic <- as.numeric(
+  predict(Elastic_net, newx = x_test, s = lambda_elastic, type = "response")
+)
+m_elastic <- eval_metrics(prob_elastic, y_test)
+pr_elastic <- get_pr(prob_elastic, y_test)
+
+## (7) Random Forest
+test_sel <- test[, c("diagnosis", selected_vars)]
+prob_rf <- predict(rf_fit, newdata = test_sel, type = "prob")[,"M"]
+m_rf <- eval_metrics(prob_rf, y_test)
+pr_rf <- get_pr(prob_rf, y_test)
+```
+
+```{r, echo=FALSE, include=FALSE}
+
+prob_full <- predict(logit_full, newdata = test, type = "response")
+m_full <- eval_metrics(prob_full, y_test)
+pr_full <- get_pr(prob_full, y_test)
+
+roc_full  <- roc(test$diagnosis_num, prob_full)
+roc_lasso_weak <- roc(test$diagnosis_num, prob_lasso_weak)
+roc_lasso_mid <- roc(test$diagnosis_num, prob_lasso_mid)
+roc_ridge <- roc(test$diagnosis_num, prob_ridge)
+roc_rf <- roc(test$diagnosis_num, prob_rf)
+
+coords_lasso_mid <- coords(
+  roc_lasso_mid,
+  x = "best",
+  best.method = "youden",
+  ret = c("threshold", "sensitivity", "specificity")
+)
+coords_lasso_mid |>
+  knitr::kable(
+    digits = 6,
+    caption = "youden threshold and corresponding sensitivity & specificity",
+    booktabs = TRUE
+  )
+
+th_youden <- as.numeric(coords_lasso_mid["threshold"])
+```
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
+m_lasso_05 <- eval_metrics(prob_lasso_mid, y_test, threshold = 0.5)
+
+# Youden best threshold
+m_lasso_youden <- eval_metrics(prob_lasso_mid, y_test, threshold = th_youden)
+
+th_compare <- rbind(
+  `Fixed 0.5` = c(
+    accuracy    = m_lasso_05$accuracy,
+    sensitivity = m_lasso_05$sensitivity,
+    specificity = m_lasso_05$specificity
+  ),
+  `Youden 0.366126` = c(
+    accuracy    = m_lasso_youden$accuracy,
+    sensitivity = m_lasso_youden$sensitivity,
+    specificity = m_lasso_youden$specificity
+  )
+)
+
+th_compare |>
+  knitr::kable(
+    digits = 6,
+    caption = "Comparison of Youden and fixed 0.5 threshold",
+    booktabs = TRUE
+  )
+```
+
+```{r, echo=FALSE, out.width='40%', fig.align='center'}
+df_prob <- data.frame(
+  prob = prob_lasso_mid
+)
+
+ggplot(df_prob, aes(x = prob)) +
+  geom_density(adjust = 1.0) +
+  geom_rug(alpha = 0.4) +
+  xlab("Predicted probability of malignancy") +
+  ylab("Density") +
+  theme_bw()
+```
+
+
+# Additional Tables
+## Table S1.
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+#repeat stratified 5-fold CV comparison among 3 models
+set.seed(625)
+K <- 5
+R <- 20
+
+data_cv <- train
+X_all   <- as.matrix(subset(data_cv, select = -c(diagnosis, diagnosis_num)))
+y_all   <- data_cv$diagnosis_num
+n       <- length(y_all)
+
+cv_result <- data.frame()
+
+for (r in 1:R) {
+  index0 <- which(y_all == 0)
+  index1 <- which(y_all == 1)
+  
+  folds0 <- sample(rep(1:K, length.out = length(index0)))
+  folds1 <- sample(rep(1:K, length.out = length(index1)))
+  
+  for (k in 1:K) {
+    val_index   <- c(index0[folds0 == k], index1[folds1 == k])
+    train_index <- setdiff(1:n, val_index)
+
+    df_train <- data_cv[train_index, ]
+    df_val <- data_cv[val_index, ]
+    
+    #use tr to avoid conflict with previous x_train, y_train
+    x_tr  <- X_all[train_index, , drop = FALSE]
+    y_tr  <- y_all[train_index]
+    x_val  <- X_all[val_index,  , drop = FALSE]
+    y_val  <- y_all[val_index]
+    
+    ##Logistic Regression (full)
+    logit_fold <- glm(
+      diagnosis ~ . - diagnosis_num,
+      data   = df_train,
+      family = binomial
+    )
+    prob_full_val <- predict(logit_fold, newdata = df_val, type = "response")
+    m_full_val    <- eval_metrics(prob_full_val, y_val)
+    
+    cv_lasso_fold <- cv.glmnet(
+      x_tr, y_tr,
+      family = "binomial",
+      alpha  = 1,
+      nfolds = 10
+    )
+    lambda_fold <- cv_lasso_fold$lambda.1se
+    prob_lasso_val <- as.numeric(
+      predict(cv_lasso_fold, newx = x_val, s = lambda_fold, type = "response")
+    )
+    m_lasso_val <- eval_metrics(prob_lasso_val, y_val)
+    
+    df_train_sel <- df_train[, c("diagnosis", selected_vars)]
+    df_val_sel <- df_val[, c("diagnosis", selected_vars)]
+    
+    rf_fold <- randomForest(
+      diagnosis ~ .,
+      data       = df_train_sel,
+      ntree      = 500,
+      mtry       = floor(sqrt(length(selected_vars))),
+      importance = FALSE
+    )
+    prob_rf_val <- predict(rf_fold, newdata = df_val_sel, type = "prob")[, "M"]
+    m_rf_val    <- eval_metrics(prob_rf_val, y_val)
+    
+    cv_result <- rbind(
+      cv_result,
+      data.frame(
+        rep = r, fold = k, model = "Logistic (full)",
+        accuracy = m_full_val$accuracy,
+        sensitivity = m_full_val$sensitivity,
+        specificity = m_full_val$specificity,
+        auc = m_full_val$auc
+      ),
+      data.frame(
+        rep = r, fold = k, model = "LASSO (lambda_1se)",
+        accuracy = m_lasso_val$accuracy,
+        sensitivity = m_lasso_val$sensitivity,
+        specificity = m_lasso_val$specificity,
+        auc = m_lasso_val$auc
+      ),
+      data.frame(
+        rep = r, fold = k, model = "Random Forest",
+        accuracy = m_rf_val$accuracy,
+        sensitivity = m_rf_val$sensitivity,
+        specificity = m_rf_val$specificity,
+        auc = m_rf_val$auc
+      )
+    )
+  }
+}
+
+cv_summary <- cv_result %>%
+  group_by(model) %>%
+  summarise(
+    mean_accuracy = mean(accuracy),
+    sd_accuracy   = sd(accuracy),
+    mean_auc      = mean(auc),
+    sd_auc        = sd(auc),
+    .groups = "drop"
+  )
+
+cv_summary |>
+  knitr::kable(
+    digits = 6,
+    caption = "5-fold CV comparison among 3 models.",
+    booktabs = TRUE
+  )
+
+```
+
+## Table S2
+```{r, echo=FALSE,message=FALSE, warning=FALSE}
+library(dplyr)
+library(knitr)
+
+roc_full  <- roc(test$diagnosis_num, prob_full)
+roc_lasso_weak <- roc(test$diagnosis_num, prob_lasso_weak)
+roc_lasso_mid <- roc(test$diagnosis_num, prob_lasso_mid)
+roc_ridge <- roc(test$diagnosis_num, prob_ridge)
+roc_rf <- roc(test$diagnosis_num, prob_rf)
+
+compare_auc <- function(roc1, roc2, name1, name2) {
+  tst <- roc.test(roc1, roc2, method = "delong")
+  
+  data.frame(
+    Model1   = name1,
+    Model2   = name2,
+    AUC1     = as.numeric(auc(roc1)),
+    AUC2     = as.numeric(auc(roc2)),
+    diffAUC  = as.numeric(auc(roc1)) - as.numeric(auc(roc2)),
+    Z        = unname(tst$statistic),
+    p_value  = tst$p.value,
+    CI_low   = tst$conf.int[1],
+    CI_high  = tst$conf.int[2]
+  )
+}
+
+roc_tests <- bind_rows(
+  compare_auc(roc_lasso_weak, roc_full,  "LASSO (weak)",  "Logistic (full)"),
+  compare_auc(roc_lasso_weak, roc_ridge, "LASSO (weak)",  "Ridge"),
+  compare_auc(roc_lasso_weak, roc_rf,    "LASSO (weak)",  "Random Forest"),
+  compare_auc(roc_lasso_mid,  roc_full,  "LASSO (mid)",   "Logistic (full)"),
+  compare_auc(roc_lasso_mid,  roc_ridge, "LASSO (mid)",   "Ridge"),
+  compare_auc(roc_lasso_mid,  roc_rf,    "LASSO (mid)",   "Random Forest"),
+  compare_auc(roc_lasso_weak, roc_lasso_mid, "LASSO (weak)", "LASSO (mid)"),
+  compare_auc(roc_ridge,      roc_full,      "Ridge",        "Logistic (full)"),
+  compare_auc(roc_rf,         roc_full,      "Random Forest","Logistic (full)"),
+  compare_auc(roc_rf,         roc_ridge,     "Random Forest","Ridge")
+)
+
+kable(
+  roc_tests,
+  digits = 4,
+  caption = "Pairwise DeLong tests for AUC (95% CI for AUC difference)."
+)
+```
+
+## Table S3 Test on Accuracy between Logistic Regression (full), LASSO(weak), LASSO(mid), and Random Forest
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
+#Test on Accuracy between Logistic Regression (full), LASSO Logistic Regression(weak), LASSO Logistic Regression(mid), and Random Forest
+library(caret)
+library(stats)
+
+pred_full <- ifelse(prob_full >= 0.5, 1, 0)
+pred_lasso_weak <- ifelse(prob_lasso_weak >= 0.5, 1, 0)
+pred_lasso_mid  <- ifelse(prob_lasso_mid >= 0.5, 1, 0)
+pred_rf         <- ifelse(prob_rf >= 0.5, 1, 0)
+
+# McNemar's test
+test_mcnemar_accuracy <- function(pred1, pred2, truth) {
+  correct1 <- pred1 == truth
+  correct2 <- pred2 == truth
+  tbl <- table(correct1, correct2)
+  mcnemar.test(tbl)
+}
+#McNemar's test on specificity (negative label)
+test_mcnemar_specificity <- function(pred1, pred2, truth) {
+  is_neg <- which(truth == 0)
+  correct1 <- pred1[is_neg] == truth[is_neg]
+  correct2 <- pred2[is_neg] == truth[is_neg]
+  tbl <- table(correct1, correct2)
+  
+  if (nrow(tbl) < 2 || ncol(tbl) < 2) {
+    cat("McNemar test skipped: not a 2x2 table.\n")
+    return(NULL)
+  } else {
+    return(mcnemar.test(tbl))
+  }
+}
+```
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+pred_list <- list(
+  "Logistic (full)" = pred_full,
+  "LASSO (weak)"    = pred_lasso_weak,
+  "LASSO (mid)"     = pred_lasso_mid,
+  "Random Forest"   = pred_rf
+)
+
+mcnemar_pair <- function(name1, name2, preds, truth) {
+  p1 <- preds[[name1]]
+  p2 <- preds[[name2]]
+  
+  correct1 <- p1 == truth
+  correct2 <- p2 == truth
+  tbl <- table(correct1, correct2)
+  tst <- mcnemar.test(tbl)
+  
+  n01 <- tbl["FALSE", "TRUE"] #model 1 wrong, model 2 correct
+  n10 <- tbl["TRUE",  "FALSE"] #model 1 correct, model 2 wrong
+  
+  data.frame(
+    Model1  = name1,
+    Model2  = name2,
+    Acc1    = mean(correct1),
+    Acc2    = mean(correct2),
+    n01     = as.integer(n01),
+    n10     = as.integer(n10),
+    chisq   = unname(tst$statistic),
+    p_value = tst$p.value
+  )
+}
+
+pairs <- list(
+  c("Logistic (full)", "LASSO (weak)"),
+  c("Logistic (full)", "LASSO (mid)"),
+  c("Logistic (full)", "Random Forest"),
+  c("LASSO (weak)",    "LASSO (mid)"),
+  c("LASSO (weak)",    "Random Forest"),
+  c("LASSO (mid)",     "Random Forest")
+)
+
+mcnemar_results <- bind_rows(
+  lapply(pairs, function(p) mcnemar_pair(p[1], p[2], pred_list, y_test))
+)
+
+kable(
+  mcnemar_results,
+  digits = 4,
+  caption = "Pairwise McNemar tests for accuracy (discordant pairs n01/n10)."
+)
+```
+## Table S4 Specificity comparisons
+```{r, echo=FALSE}
+# Specificity comparisons
+mcnemar_pair_spec <- function(name1, name2, preds, truth) {
+  p1 <- preds[[name1]]
+  p2 <- preds[[name2]]
+  
+  # only select negative ones
+  is_neg   <- truth == 0
+  correct1 <- p1[is_neg] == truth[is_neg]
+  correct2 <- p2[is_neg] == truth[is_neg]
+  
+  tbl <- table(correct1, correct2)
+  
+  n01 <- n10 <- chisq <- pval <- NA_real_
+  
+  if (all(dim(tbl) == c(2, 2))) {
+    n01 <- tbl["FALSE", "TRUE"]   # model 1 wrong, model 2 correct
+    n10 <- tbl["TRUE",  "FALSE"]  # model 1 correct, model 2 wrong
+    tst <- mcnemar.test(tbl)
+    chisq <- unname(tst$statistic)
+    pval  <- tst$p.value
+  }
+  
+  data.frame(
+    Model1  = name1,
+    Model2  = name2,
+    Spec1   = mean(correct1),
+    Spec2   = mean(correct2),
+    n01     = as.integer(n01),
+    n10     = as.integer(n10),
+    chisq   = chisq,
+    p_value = pval
+  )
+}
+
+mcnemar_spec_results <- bind_rows(
+  lapply(pairs, function(p) mcnemar_pair_spec(p[1], p[2], pred_list, y_test))
+)
+
+mcnemar_spec_results_clean <- mcnemar_spec_results %>%
+  filter(!is.na(p_value))
+
+kable(
+  mcnemar_spec_results_clean,
+  digits = 4,
+  caption = "Pairwise McNemar tests for specificity (negative class only)."
+)
+```
+
+## Table S5. Youden threshold
+```{r, echo=FALSE, include=FALSE}
+coords_lasso_mid <- coords(
+  roc_lasso_mid,
+  x = "best",
+  best.method = "youden",
+  ret = c("threshold", "sensitivity", "specificity")
+)
+coords_lasso_mid |>
+  knitr::kable(
+    digits = 6,
+    caption = "youden threshold and corresponding sensitivity & specificity",
+    booktabs = TRUE
+  )
+
+th_youden <- as.numeric(coords_lasso_mid["threshold"])
+```
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+m_lasso_05 <- eval_metrics(prob_lasso_mid, y_test, threshold = 0.5)
+
+# Youden best threshold
+m_lasso_youden <- eval_metrics(prob_lasso_mid, y_test, threshold = th_youden)
+
+th_compare <- rbind(
+  `Fixed 0.5` = c(
+    accuracy    = m_lasso_05$accuracy,
+    sensitivity = m_lasso_05$sensitivity,
+    specificity = m_lasso_05$specificity
+  ),
+  `Youden 0.366126` = c(
+    accuracy    = m_lasso_youden$accuracy,
+    sensitivity = m_lasso_youden$sensitivity,
+    specificity = m_lasso_youden$specificity
+  )
+)
+
+th_compare |>
+  knitr::kable(
+    digits = 6,
+    caption = "Comparison of Youden and fixed 0.5 threshold",
+    booktabs = TRUE
+  )
+```
+
+
+## Table S6.
+```{r, echo = FALSE, message=FALSE, warning=FALSE}
+#Model Stability via Bootstrap CIs
+B <- 200
+
+boot_res <- data.frame(
+  b = 1:B,
+  auc_lasso = NA_real_,
+  auc_logit = NA_real_,
+  auc_rf    = NA_real_
+)
+
+# Variable chosen by LASSO
+lasso_selected <- vector("list", B)
+
+for (b in 1:B) {
+  idx_b <- sample(seq_len(nrow(train)), replace = TRUE)
+  boot_train <- train[idx_b, ]
+  
+  x_boot <- as.matrix(subset(boot_train, select = -c(diagnosis, diagnosis_num)))
+  y_boot <- boot_train$diagnosis_num
+  
+  cv_lasso_boot <- cv.glmnet(
+    x_boot, y_boot,
+    family = "binomial",
+    alpha  = 1,
+    nfolds = 10
+  )
+  lam_boot <- cv_lasso_boot$lambda.1se
+  
+  prob_lasso_boot <- as.numeric(
+    predict(cv_lasso_boot, newx = x_test, s = lam_boot, type = "response")
+  )
+  boot_res$auc_lasso[b] <- eval_metrics(prob_lasso_boot, y_test)$auc
+  
+  # variables with non-zero coefficients
+  coef_boot <- coef(cv_lasso_boot, s = lam_boot)
+  sel <- rownames(coef_boot)[coef_boot[, 1] != 0]
+  sel <- setdiff(sel, "(Intercept)")
+  lasso_selected[[b]] <- sel
+  
+  # Logistic full model
+  logit_boot <- glm(
+    diagnosis ~ . - diagnosis_num,
+    data   = boot_train,
+    family = binomial
+  )
+  prob_full_boot <- predict(logit_boot, newdata = test, type = "response")
+  boot_res$auc_logit[b] <- eval_metrics(prob_full_boot, y_test)$auc
+  
+  # Random Forest
+  boot_train_sel <- boot_train[, c("diagnosis", selected_vars)]
+  test_sel       <- test[,  c("diagnosis", selected_vars)]
+  
+  rf_boot <- randomForest(
+    diagnosis ~ .,
+    data = boot_train_sel,
+    ntree = 500,
+    mtry = floor(sqrt(length(selected_vars))),
+    importance = FALSE
+  )
+  prob_rf_boot <- predict(rf_boot, newdata = test_sel, type = "prob")[, "M"]
+  boot_res$auc_rf[b] <- eval_metrics(prob_rf_boot, y_test)$auc
+}
+
+# mean value of bootstrap of AUC for each model and corresponding 95% CI
+boot_summary <- tibble(
+  Model = c("LASSO", "Logistic (full)", "Random Forest"),
+  mean_auc = c(mean(boot_res$auc_lasso),
+               mean(boot_res$auc_logit),
+               mean(boot_res$auc_rf)),
+  low_95  = c(quantile(boot_res$auc_lasso, 0.025),
+              quantile(boot_res$auc_logit, 0.025),
+              quantile(boot_res$auc_rf,    0.025)),
+  high_95 = c(quantile(boot_res$auc_lasso, 0.975),
+              quantile(boot_res$auc_logit, 0.975),
+              quantile(boot_res$auc_rf,    0.975))
+)
+
+boot_summary |>
+  knitr::kable(
+    digits = 6,
+    caption = "Mean Value of Boostrap of AUC for each model",
+    booktabs = TRUE
+  )
+```
+
+
+## Table S7 Frequency of LASSO variables been chosen
+```{r, echo=FALSE}
+# Frequency of LASSO variables been chosen
+lasso_freq <- sort(table(unlist(lasso_selected)) / length(lasso_selected),
+                   decreasing = TRUE)
+
+lasso_freq_df <- lasso_freq %>%
+  as.data.frame() %>%
+  rename(Predictor = Var1, SelectionFreq = Freq) %>%
+  arrange(desc(SelectionFreq))
+
+labs <- sprintf("%s (%.3f)",
+                lasso_freq_df$Predictor,
+                lasso_freq_df$SelectionFreq)
+
+max_per_row <- 5
+n          <- length(labs)
+n_row      <- ceiling(n / max_per_row)
+
+labs_pad <- c(labs, rep("", n_row * max_per_row - n))
+
+mat <- matrix(labs_pad, nrow = n_row, byrow = TRUE)
+
+knitr::kable(
+  mat,
+  col.names = rep("", max_per_row),
+  caption   = "Bootstrap selection frequency of predictors in the LASSO model",
+  booktabs  = TRUE
+)
+
+```
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Add measurement noise
+top10_feats <- c("texture_worst", "concave.points_worst", "symmetry_worst", 
+                "radius_worst", "smoothness_worst", "concave.points_mean",
+                "texture_mean", "concavity_mean", "concavity_worst", "smoothness_mean")
+
+B_noise <- 100
+auc_noise <- numeric(B_noise)
+
+for (b in 1:B_noise) {
+  noisy_train <- train
+  
+  for (f in top10_feats) {
+    noisy_train[[f]] <- noisy_train[[f]] * (1 + rnorm(nrow(noisy_train), 0, 0.10))
+  }
+  
+  x_noisy <- as.matrix(subset(noisy_train, select = -c(diagnosis, diagnosis_num)))
+  y_noisy <- noisy_train$diagnosis_num
+  
+  cv_noisy <- cv.glmnet(
+    x_noisy, y_noisy,
+    family = "binomial", alpha = 1, nfolds = 10
+  )
+  lam_noisy <- cv_noisy$lambda.1se
+  
+  prob_noisy <- as.numeric(
+    predict(cv_noisy, newx = x_test, s = lam_noisy, type = "response")
+  )
+  auc_noise[b] <- eval_metrics(prob_noisy, y_test)$auc
+}
+
+auc_noise_train <- auc_noise
+```
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+#Add noise to test set
+
+for (b in 1:B_noise) {
+  noisy_test <- test
+  
+  # add 10% noise to the test set
+  for (f in top10_feats) {
+    noisy_test[[f]] <- noisy_test[[f]] * (1 + rnorm(nrow(noisy_test), 0, 0.30))
+  }
+  
+  x_noisy_test <- as.matrix(
+    subset(noisy_test, select = -c(diagnosis, diagnosis_num))
+  )
+  y_noisy <- noisy_test$diagnosis_num
+  
+  # use LASSO model for prediction
+  prob_noisy <- as.numeric(
+    predict(lasso_model, newx = x_noisy_test,
+            s = lambda_mid, type = "response")
+  )
+  
+  auc_noise[b] <- eval_metrics(prob_noisy, y_noisy)$auc
+}
+auc_noise_test  <- auc_noise
+```
+
+## Table S8.
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+noise_summary <- bind_rows(
+  tibble(
+    Scenario = "10% noise on training predictors",
+    mean_auc = mean(auc_noise_train),
+    low_95   = quantile(auc_noise_train, 0.025),
+    high_95  = quantile(auc_noise_train, 0.975),
+    min_auc  = min(auc_noise_train),
+    max_auc  = max(auc_noise_train)
+  ),
+  tibble(
+    Scenario = "30% noise on test predictors",
+    mean_auc = mean(auc_noise_test),
+    low_95   = quantile(auc_noise_test, 0.025),
+    high_95  = quantile(auc_noise_test, 0.975),
+    min_auc  = min(auc_noise_test),
+    max_auc  = max(auc_noise_test)
+  )
+)
+
+kable(
+  noise_summary,
+  digits = 6,
+  col.names = c(
+    "Scenario",
+    "Mean AUC",
+    "2.5% quantile",
+    "97.5% quantile",
+    "Min AUC",
+    "Max AUC"
+  ),
+  caption  = "Robustness of the LASSO model to added measurement noise",
+  booktabs = TRUE
+)
+```
+
+## Table S9
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+# Clinical Thresholding
+# take 95% sensitivity as corresponding threshold
+roc_df <- data.frame(
+  threshold   = roc_lasso_mid$thresholds,
+  sensitivity = roc_lasso_mid$sensitivities,
+  specificity = roc_lasso_mid$specificities
+)
+
+target_sens <- 0.95
+
+cand <- roc_df[roc_df$sensitivity >= target_sens, ]
+
+idx_best <- which.max(cand$specificity)
+
+th_95 <- cand$threshold[idx_best]
+
+m_lasso_95 <- eval_metrics(prob_lasso_mid, y_test, threshold = th_95)
+
+th_95_tbl <- data.frame(
+  Threshold   = th_95,
+  Sensitivity = m_lasso_95$sensitivity,
+  Specificity = m_lasso_95$specificity,
+  Accuracy    = m_lasso_95$accuracy
+)
+
+knitr::kable(
+  th_95_tbl,
+  digits  = 6,
+  caption = "Performance of the LASSO model at a threshold chosen to achieve ≥95\\% sensitivity.",
+  booktabs = TRUE
+)
+
+```

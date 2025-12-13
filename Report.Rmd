@@ -1,7 +1,9 @@
 ---
 title: "Breast Cancer Type prediction with Logistic regression, LASSO and Random Forest"
 author:
-  Haowen Wu, Haoyang Zhou, Nandhana Nambi
+  - "Haowen Wu"
+  - "Haoyang Zhou"
+  - "Nandhana Nambi"
 output:
   pdf_document:
     number_sections: true
@@ -13,45 +15,33 @@ bibliography: refs.bib
 ---
 
 # Link to Github Repository and Group Member Contributions
-https://github.com/IlexHai/Prediction-on-Breast-Cancer-Types.git
+Code, Report and Supplementary Material Available at: https://github.com/IlexHai/Prediction-on-Breast-Cancer-Types.git
 
-Author contributions: Haowen Wu was responsible for data collection and preprocessing. Haoyang Zhou and NandHana Nambi carried out the model development, performance evaluation, and visualization. All three authors contributed equally to writing and revising the final report.
+Author contributions: Haowen Wu collected and preprocessed the data; Haoyang Zhou and Nandhana Nambi developed the models, evaluated performance, and all authors jointly wrote and revised the report.
 
 # Abstract
 
-Breast cancer remains one of the most common cancers worldwide, and early, accurate diagnosis is crucial for patient outcomes. Using the Wisconsin Diagnostic Breast Cancer dataset, we evaluated how well routinely collected morphological features can distinguish benign from malignant tumors. After removing non-informative variables and standardizing all predictors, we explored their distributions, correlations, and low-dimensional structure via principal component analysis. We then compared several supervised learning models, including full logistic regression, penalized logistic regression (LASSO, ridge, and elastic net), and random forest. Model performance was assessed on an independent test set using accuracy, sensitivity, specificity, and AUC, and we further studied model stability via bootstrap resampling, measurement-error simulations, and artificial missingness combined with different imputation strategies. All models achieved very high AUCs, but LASSO identified a sparse subset of clinically interpretable predictors while maintaining performance comparable to random forest. These results highlight that careful preprocessing, together with complementary modeling approaches, can yield highly accurate yet interpretable classifiers for biomedical diagnosis.
+We analyzed the Wisconsin Diagnostic Breast Cancer dataset to assess how well routinely collected morphological features distinguish benign from malignant tumors. After standard preprocessing, we compared several supervised learning approaches, including logistic regression, penalised logistic regression, and random forest, and evaluated test-set accuracy, sensitivity, specificity and AUC. While all models achieved strong predictive performance, a sparse LASSO model identified a small set of clinically interpretable predictors with accuracy and AUC comparable to more complex methods. These results suggest that high classification performance can be obtained without sacrificing interpretability in this setting.
 
 # Introduction
-Breast cancer is one of the most frequently diagnosed cancers in women, and timely, accurate diagnosis plays a central role in guiding treatment and improving survival for this high-incidence, high-burden disease [@sung2021; @Taylor2023]. In many clinical settings, diagnostic decisions are based on morphological characteristics of breast lesions obtained from imaging or biopsy. Statistical and machine learning methods have therefore become important tools for integrating these quantitative measurements into reproducible risk scores and decision rules [@Taylor2023].
+Breast cancer is one of the most common cancers in women, and accurate distinction between benign and malignant lesions is critical for treatment decisions and prognosis [@sung2021; @Taylor2023]. Quantitative features extracted from imaging examinations or biopsies make this task well suited to statistical and machine-learning methods [@Taylor2023].
 
-The Wisconsin Diagnostic Breast Cancer (WDBC) dataset is a widely used benchmark for such tasks. It contains numerical features derived from digitized images of fine-needle aspirates, including measures of tumor size, texture, shape irregularity, and boundary smoothness [@breast_cancer_wisconsin_17]. Although the dataset is relatively clean, the predictors differ greatly in scale, exhibit substantial correlation, and include potentially redundant or noisy variables. As a result, effective analysis requires appropriate preprocessing and careful modeling choices.
+The Wisconsin Diagnostic Breast Cancer (WDBC) dataset is a widely used benchmark containing numerical features from digitized fine-needle aspirate images that describe tumour size, texture, and shape irregularity [@breast_cancer_wisconsin_17]. Although the data are relatively clean, predictors differ substantially in scale and correlation structure, motivating careful preprocessing and model selection.
 
-The primary objective of this project is to evaluate and compare several supervised learning methods for classifying tumors in the WDBC dataset as benign or malignant. We first perform data cleaning, standardization, and exploratory analysis to understand the structure of the features. We then fit a baseline full logistic regression model, penalized logistic regression with different regularization schemes (LASSO, ridge, and elastic net), and a nonlinear random forest model. Beyond overall test-set performance, we focus on model stability, robustness to measurement noise and missing data, and the interpretability of selected predictors, with the goal of identifying methods that are both accurate and clinically meaningful.
+Our goal is to evaluate and compare several supervised learning methods for classifying benign versus malignant tumours in the WDBC dataset, and to study how regularisation and modelling choices affect predictive performance, stability, robustness, and interpretability in a biomedical setting.
 
 # Methods
 ## Data Preprocessing
-We analyzed the Wisconsin Diagnostic Breast Cancer (WDBC) dataset, which
-contains 569 observations and 32 variables. The response variable
-*diagnosis* indicates whether a lesion is benign (B) or malignant (M),
-and is accompanied by 30 quantitative morphological features that
-summarize cell nuclei characteristics. These predictors are organized as
-10 “mean” features, 10 standard error (SE) features, and 10 “worst” values across cells in each lesion.
+The WDBC dataset contains 569 observations with a binary diagnosis label and 30 quantitative morphological features. We removed non-informative variables (patient identifier and an all-missing column) and encoded the diagnosis both as a factor and as a 0/1 indicator of malignancy. All numeric predictors were standardised using z-scores. To reduce multicollinearity, we inspected the correlation matrix and excluded the 10 standard-error features that were highly correlated with their corresponding mean and worst measures, leaving 20 predictors (10 mean and 10 worst). We then randomly split the data into training and test sets using an 80/20 stratified split on the diagnosis label. All model fitting and tuning used only the training data, and the held-out test set was reserved for a single, final assessment of out-of-sample performance.
 
-As a first step, we removed non-informative or problematic variables:
-the patient identifier (*id*) and a column labeled *X* that was entirely
-missing. The diagnosis variable was converted to both a factor (B/M) and
-a binary numeric encoding (0 = benign, 1 = malignant) for use in
-classification models. We verified that no genuine missing values were
-present in the remaining predictors.
+## Feature selection, model buidling, model evaluation
+We modelled malignant status using logistic regression and tree-based methods. As our main model we fitted an L1-penalised logistic regression (LASSO) to the training set using standardised predictors, with the penalty parameter $\lambda$ chosen by 10-fold cross-validation. For comparison we also fitted ridge ($\alpha = 0$), elastic-net ($\alpha = 0.5$), and an unpenalised full logistic regression model including all predictors. Because the full model showed signs of quasi-complete separation, our interpretation focuses on the penalised models. In addition, we trained a random-forest classifier using only the predictors selected by the LASSO model, with 500 trees and $m_{try} \approx \sqrt{p}$ variables considered at each split.
 
-Because the 30 morphological variables are on very different scales, we
-standardized all numeric features using z-scores (centered at the sample
-mean and scaled by the sample standard deviation). To reduce
-multicollinearity, we further excluded the 10 SE features, which were
-highly correlated with their corresponding mean and worst measurements.
-After preprocessing, the working dataset contained the diagnosis
-outcome, its numeric encoding, and 20 predictors (10 mean and 10 worst
-features) to be used in subsequent modeling.
+Primary performance assessment used the independent 20% test set, where we computed accuracy, sensitivity, specificity and AUC for each model. To obtain more stable internal estimates, we also performed repeated stratified cross-validation on the training data and summarised mean accuracy and AUC.
+
+On the test set, we compared discrimination using DeLong’s test for paired AUCs and McNemar’s test for paired accuracy and specificity. For the final LASSO model, we further examined three probability cut-offs (0.5, the Youden-index maximum, and the smallest cut-off achieving 95% sensitivity). Robustness analyses—bootstrap resampling, added Gaussian measurement error and artificial missingness with complete-case analysis, mean imputation and single-dataset MICE—are described in detail in the Supplementary Methods.
+
+# Results
 
 ```{r,echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
 # 1. Load packages & read data
@@ -121,19 +111,8 @@ train <- df_clean[idx, ]
 test  <- df_clean[-idx, ]
 ```
 
-To assess multicollinearity among predictors, we computed the Pearson
-correlation matrix for all 30 morphological features and visualized it
-using a heatmap. Very strong correlations were observed among
-the mean, SE, and worst versions of the same measurement; in particular,
-the SE variables tended to be highly correlated with both their
-corresponding mean and worst features and contributed little additional
-structure beyond noise. Because severe multicollinearity can inflate
-variance of regression coefficients and complicate interpretation, we
-chose to remove all ten `_se` features before performing principal
-component analysis and model fitting. The remaining 10 mean and 10 worst
-features still captured the main correlation patterns while providing a
-more parsimonious predictor set.
-```{r,echo = FALSE, fig.width=4, fig.height=3,out.width='40%', fig.align='center'}
+The correlation heatmap (Figure S1) and PCA on the standardised predictors (Figures S2–S3) showed strong dependencies among mean, SE and worst measurements and confirmed that the first principal component explains just over half of the total variance, already separating benign from malignant tumours in the PC1–PC2 space. Loadings indicated that PC1 is driven mainly by size- and shape-related “worst” features, whereas PC2 reflects texture and surface characteristics; boxplots by diagnosis (Figure S4) showed consistent shifts towards larger area, radius, perimeter and concavity in malignant tumours.
+```{r,echo = FALSE, fig.width=4, fig.height=3,out.width='40%', fig.align='center', include=FALSE}
 # 9. Correlation heatmap for selected predictors
 
 corr_mat <- cor(df_clean %>% select(-diagnosis, -diagnosis_num))
@@ -151,9 +130,7 @@ pca <- prcomp(pca_data, scale = FALSE)   # already standardized earlier
 summary(pca)
 ```
 
-We performed principal component analysis (PCA) on the standardized predictors to summarize the main modes of variation. The scree plot shows that the first principal component (PC1) alone explains more than 50% of the total variance, and the next few components contribute most of the remaining variance, after which the eigenvalues level off. Therefore, the first several PCs capture the dominant structure in the data and were used as low-dimensional representations for visualization and to assess the effective dimensionality of the feature space.
-
-```{r, echo=FALSE, out.width='40%', fig.align='center'}
+```{r, echo=FALSE, out.width='40%', fig.align='center', include=FALSE}
 # A2. Scree plot to examine explained variance
 
 eigenvalues <- pca$sdev^2
@@ -166,9 +143,8 @@ plot(variance_explained[1:10],
      ylab = "Proportion of Variance Explained",
      main = "Scree Plot")
 ```
-We next inspected the projection of each observation onto the first two principal components (PC1 and PC2). The scatter plot of PC1 vs PC2 colored by diagnosis shows a clear separation between benign and malignant cases: malignant tumors tend to have larger PC1 scores, whereas benign tumors cluster on the opposite side of the axis, with only limited overlap. This indicates that the original morphological features contain a strong diagnostic signal that can be captured by approximately linear combinations of the variables. We did not observe any obvious additional clustering or patterns unrelated to diagnosis, suggesting no strong batch effects or other major artifacts in the data.
 
-```{r, echo = FALSE, out.width='40%', fig.align='center'}
+```{r, echo = FALSE, out.width='35%', fig.align='center'}
 # A3. PCA scatter plot (PC1 vs PC2) colored by diagnosis
 
 pca_scores <- as.data.frame(pca$x)
@@ -179,9 +155,8 @@ ggplot(pca_scores, aes(PC1, PC2, color = diagnosis)) +
   theme_bw() +
   labs(title = "PCA: PC1 vs PC2", color = "Diagnosis")
 ```
-To interpret the principal components, we examined the loadings for PC1 and PC2. PC1 was dominated by the “worst” size‐related features such as radius_worst, perimeter_worst, and area_worst, all with large positive loadings. This suggests that PC1 primarily reflects overall tumor size and extremeness of morphology, which is consistent with malignant tumors tending to have larger and more irregular lesions. In contrast, PC2 was mainly influenced by texture-related variables, including texture_mean and texture_worst, as well as smoothness and fractal dimension measures. Together, these patterns indicate that the main axes of variation in the data correspond to tumor size/shape severity (PC1) and texture characteristics (PC2).
 
-```{r,echo =FALSE ,out.width='40%', fig.align='center'}
+```{r,echo =FALSE ,out.width='40%', fig.align='center', include=FALSE}
 # A4. PCA loading plot for the first two PCs
 
 loadings <- as.data.frame(pca$rotation[, 1:2])
@@ -193,10 +168,8 @@ ggplot(loadings, aes(PC1, PC2, label = feature)) +
   theme_bw() +
   labs(title = "PCA Loadings for PC1 and PC2")
 ```
-The figure below shows boxplots of the standardized predictors stratified by diagnosis. For most features there are clear distributional differences between benign and malignant tumors: malignant cases tend to have larger values, particularly for size- and shape-related measures such as radius, perimeter, area, concavity, and concave points (both mean and worst). In contrast, benign tumors are concentrated at lower values with narrower interquartile ranges for many of these variables.
 
-Across features the boxplots are generally unimodal within each diagnostic group, and we do not observe separated clusters or irregular multi-peak patterns. This suggests that there is no obvious batch effect or major subgroup heterogeneity within the benign or malignant samples that would require additional adjustment before modeling.
-```{r,echo = FALSE, fig.width=5, fig.height=6,out.width='40%', fig.align='center'}
+```{r,echo = FALSE, fig.width=5, fig.height=5,out.width='40%', fig.align='center', include=FALSE}
 # B1. Boxplot for each feature grouped by diagnosis
 
 df_long <- df_clean %>% 
@@ -211,44 +184,6 @@ ggplot(df_long, aes(x = diagnosis, y = value, fill = diagnosis)) +
   labs(title = "Boxplots of Features by Diagnosis")
 ```
 
-Following preprocessing, we partitioned the data into a training and a test set using an 80/20 split. The split was performed with stratified sampling on the diagnosis label so that the proportion of benign versus malignant cases was preserved in both sets. All model fitting, hyper-parameter tuning, and resampling procedures were carried out on the training data only, while the held-out test set was used once at the end of the analysis to obtain an unbiased estimate of out-of-sample predictive performance.
-
-
-## Feature selection, model buidling, model evaluation
-To identify a parsimonious set of informative predictors for breast cancer diagnosis, we fitted an L1-penalized logistic regression (LASSO) model on the training data. Let $y_i$ denote the malignant indicator and $\mathbf{x}_i$ the vector of standardized features. LASSO estimates the regression coefficients 
-$\beta$ by minimizing the binomial deviance with an $\ell_1$ penalty 
-\[\min_{\boldsymbol{\beta}} \left\{deviance(\boldsymbol{\beta}) + \lambda\sum_j |\beta_j|\right\}\]
-which shrinks small coefficients exactly to zero and thus performs embedded variable selection. 
-
-Ridge regression ($\alpha = 0$) uses an $\ell_2$ penalty and mainly stabilizes coefficients in the presence of multicollinearity without setting them to zero, whereas the elastics net ($\alpha = 0.5$) combines $\ell_1$ and $\ell_2$ pnealties to handle groups of correlated predictors. For all three models we used the 10-fold cross-validation to choose the tuning parameter. We primarily report results at the “1-SE” value $\lambda_{1se}$ corresponding to the most regularized model whose cross-validated deviance lies within one standard error of the minimum, in order to favor simpler and more interpretable solutions.
-
-In addition, we fitted a Random Forest model for classification using the subset of predictors selected by the LASSO. The forest was trained on the training set with 500 trees and a $m_{try} \approx \sqrt{p}$ for the number of variables considered as each split. 
-
-For comparison, we also fitted an unpenalized logistic regression model including all predictors. However, the full model exhibited signs of quasi-complete separation (fitted probabilities approaching 0 or 1), suggesting unstable coefficient estimates. Therefore, our main inference and prediction rely on penalized and nonlinear models rather than the full logistic regression.
-
-Model performance was primarily assessed on an independent 20% test set that was held out after all preprocessing. For each model we computed overall accuracy, sensitivity, specificity, and the area under the receiver operating characteristic curve (AUC). ROC curves and AUCs were obtained using the pROC package. In addition, we summarized precision–recall performance using the area under the precision–recall curve.
-
-To obtain a more stable internal estimate of discrimination, we also performed repeated stratified 5-fold cross-validation on the training set. Within each of 20 repetitions, we created five folds separately among benign and malignant cases to preserve class balance, and in turn used four folds for model fitting and the remaining fold for validation. For every fold we fitted (i) the full logistic regression model, (ii) the LASSO logistic model with the penalty parameter chosen by 10-fold cross-validation at $\lambda_{1se}$, and (iii) the random-forest model using the eight LASSO-selected predictors. Accuracy, sensitivity, specificity, and AUC were recorded on the validation fold, and then averaged across the 20 × 5 = 100 fits per model.
-
-To formally compare discrimination between models on the test set, we used DeLong’s test for two correlated ROC curves. For each pair of classifiers we obtained the estimated AUC difference, its 95% confidence interval, and a two-sided p-value. Because AUC summarizes ranking performance only, we additionally compared classification accuracy at a fixed probability cutoff. For this purpose we used McNemar’s test applied to the $2\times 2$ table of paired correct/incorrect predictions for each patient. An analogous McNemar analysis restricted to benign cases was used to compare specificity between models.
-
-For threshold selection of the final LASSO model, our primary decision rule used the conventional cutoff of 0.5 on the predicted probability of malignancy. As a data-driven alternative, we also computed the cutoff that maximizes the Youden index (sensitivity + specificity − 1) along the ROC curve. In a clinically motivated sensitivity analysis we derived the smallest cutoff that achieved at least 95% sensitivity and, among those, chose the threshold with the highest specificity. For each of these thresholds we recomputed accuracy, sensitivity, and specificity on the test set. Finally, we evaluated potential clinical utility using decision-curve analysis: for threshold probabilities $p_t \in [0.05, 0.50]$ we calculated the net benefit
-\[NB(p_t) = \frac{TP}{n} - \frac{FP}{n}\frac{p_t}{1-p_t}\]
-and plotted net-benefit curves for the LASSO model relative to "treat all" and "treat none" strategies.
-
-To assess the stability of model performance and feature selection, we carried out a non-parametric bootstrap on the training data. We generated $B = 200$ bootstrap samples by resampling patients with replacement. For each bootstrap sample we re-fitted (i) the LASSO logistic regression with $\lambda_{1se}$ selected within the bootstrap sample, (ii) the full logistic regression model, and (iii) the random-forest model using the eight pre-selected predictors. AUC was evaluated on the fixed test set for all three models. We then summarized the bootstrap distribution of AUC using the mean and the empirical 2.5th and 97.5th percentiles as a percentile-based 95% confidence interval. For the LASSO fits, we further recorded which predictors had non-zero coefficients in each bootstrap sample and computed the selection frequency for every variable to quantify how consistently it was chosen across resamples.
-
-We also examined robustness to measurement error. Based on the bootstrap selection frequencies, we identified the ten most influential predictors and added multiplicative Gaussian noise to these variables. Specifically, for each of $B = 100$ replicates we perturbed the selected features by multiplying them by $(1+\epsilon)$ where $\epsilon \sim N(0, 0.10^2)$ and $N(0, 0.30^2)$. These noise are added in the training set before refitting the LASSO model and in the test set when generating predictions from the original LASSO model respectively. For each replicate we recomputed the test-set AUC, yielding a distribution of AUC values under noisy measurements.
-
-Finally, we investigated the impact of missing data and different imputation strategies. Starting from the complete training set, we introduced artificial missingness in all numeric predictors through a combination of 5% missing completely at random (MCAR) and approximately 5% missing at random (MAR). MCAR values were generated by independently setting each entry to missing with probability 0.05. For MAR, the probability of being missing was allowed to depend on a scaled version of radius_mean, with subject-specific probabilities ranging between 0.05 and 0.10. On this incomplete dataset we considered three analysis strategies:
-
-Complete-case analysis: dropping all patients with at least one missing value before fitting the LASSO model;
-
-Mean imputation: replacing each missing value by the mean of that variable in the training set and then fitting LASSO;
-
-Multiple imputation (MICE): applying the mice algorithm with one imputed dataset (five iterations) to fill in missing values, followed by LASSO fitting.
-
-For each strategy we tuned $\lambda$ by 10-fold cross-validation within the corresponding training data, predicted on the original complete test set, and computed accuracy and AUC.
 
 ```{r,echo=FALSE, include=FALSE}
 #Feature selection, model buidling, model evaluation
@@ -272,9 +207,8 @@ x_test <- as.matrix(
 y_test <- test$diagnosis_num
 ```
 
-# Results
-Figure below shows the 10-fold cross-validated binomial deviance as a function of the penalty parameter $\lambda$ for the LASSO model. The curve has a minimum deviance at $\lambda_{min}$ corresponding to a relatively complex model with many non-zero coefficients. The vertical dotted line at $\lambda_{1se}$ marks the most regularized model whose deviance is still within one standard error of the minimum; this solution uses only 8 predictors while achieving essentially the same cross-validated deviance. We therefore selected $\lambda_{1se}$ as our primary LASSO model to balance goodness-of-fit and sparsity.
-```{r, echo=FALSE, out.width='40%', fig.align='center'}
+Figure S5 shows the 10-fold cross-validated deviance curve for the LASSO model: the minimum at $\lambda_{\min}$ corresponds to a relatively complex model with many non-zero coefficients, whereas the 1-SE value $\lambda_{1se}$ gives only a small increase in deviance but a much sparser solution with eight non-zero predictors summarising tumour size, shape irregularity and boundary sharpness. We therefore adopted $\lambda_{1se}$ as the primary LASSO tuning parameter.
+```{r, echo=FALSE, out.width='40%', fig.align='center', include = FALSE}
 set.seed(625)
 
 cv_lasso <- cv.glmnet(
@@ -321,9 +255,7 @@ coef_strong <- coef(cv_lasso, s = lambda_strong)
 lasso_model <- cv_lasso
 ```
 
-At the chosen $\lambda_{1se}$, the LASSO model retained 8 predictors with non-zero coefficients: texture_mean, concavity_mean, concave.points_mean, radius_worst, texture_worst, smoothness_worst, concave.points_worst, and symmetry_worst. These variables mainly capture texture and boundary irregularity (texture_, concavity_, concave.points_*), together with overall tumor size and shape (radius_worst) and surface smoothness/shape irregularity (smoothness_worst, symmetry_worst). Thus the final sparse model focuses on “worst” (most extreme) measurements and a small number of mean features that summarize tumor heterogeneity, providing a compact but clinically interpretable set of markers for malignancy.
-
-```{r, echo=FALSE}
+```{r, echo=FALSE, include = FALSE}
 nonzero_idx  <- which(coef_mid != 0)
 selected_vars <- rownames(coef_mid)[nonzero_idx]
 
@@ -462,11 +394,7 @@ pr_rf <- get_pr(prob_rf, y_test)
 ```
 
 ## Test set performances
-On the independent 20% test set, all seven models achieved very strong discrimination, with AUC values between 0.98 and 0.99 and sensitivities around 0.915 to 0.957. The baseline logistic regression model using all 20 predictors reached an accuracy of 0.965, sensitivity 0.957, specificity 0.970, and AUC 0.983. Penalised logistic models performed at least as well. The LASSO model with the weakest penalty (“LASSO–weak”, using $\lambda_{min}$) obtained the highest accuracy (0.982) and perfect specificity (1.00), with AUC 0.987, but retains a relatively large set of non-zero coefficients.
-
-At the 1-SE penalty ($\lambda_{1se}$, “LASSO–mid”), accuracy was 0.965, sensitivity 0.936, specificity 0.985, and AUC 0.988. A stronger penalty obtained by moving five steps beyond $\lambda_{1se}$ on the regularisation path (“LASSO–strong”) produced almost identical accuracy, sensitivity, specificity and AUC, indicating that prediction is robust to moderate changes in the tuning parameter. Ridge and elastic-net logistic regression showed very similar performance, with ridge achieving perfect specificity.
-
-The random-forest model based on the LASSO-selected predictors achieved slightly lower accuracy (0.939), sensitivity (0.915), and AUC (0.977) than the penalised logistic models, suggesting no clear test-set advantage of the more flexible nonlinear classifier. Given its competitive accuracy and AUC together with a sparse, easily interpretable set of coefficients, the LASSO model at $\lambda_{1se}$ was chosen as our final predictive model.
+On the independent 20% test set, all seven models showed excellent discrimination (AUC $\approx$ 0.98–0.99). The full logistic regression achieved accuracy 0.965 (sensitivity 0.957, specificity 0.970; AUC 0.983). Penalised logistic models performed at least as well: the weakly regularised LASSO ($\lambda_{min}$) gave the highest accuracy (0.982) and perfect specificity (1.00) but retained many non-zero coefficients, whereas the 1-SE LASSO ($\lambda_{1se}$) achieved very similar accuracy (0.965) and AUC (0.988) with a much sparser coefficient pattern. Ridge and elastic-net regression had almost identical performance to LASSO, and the random forest was slightly worse (accuracy 0.939, AUC 0.977). Balancing accuracy with interpretability, we therefore selected the LASSO model at $\lambda_{1se}$ as the final predictive model. Full numerical results are provided in Table S1 (Supplementary Material).
 
 ```{r, echo = FALSE}
 library(tibble)
@@ -495,9 +423,13 @@ model_perf |>
   )
 ```
 
-Using repeated stratified 5-fold cross-validation on the training set (5 folds × 20 repetitions = 100 train/validation splits), we compared full logistic regression, LASSO logistic regression and random forest. Logistic regression showed slightly lower and more variable performance, with mean accuracy $\approx 0.951$ ($SD \approx 0.023$) and mean AUC $\approx 0.981$ ($SD \approx 0.023$). In contrast, both LASSO and random forest achieved higher and more stable discrimination: LASSO at $\lambda_{1se}$ had mean accuracy $\approx 0.966$ and mean AUC $\approx 0.993$, while the random forest had very similar mean accuracy and AUC with slightly smaller standard deviations. Overall, these results indicate that penalised and nonlinear models generalise better than the unpenalised logistic model, with LASSO and random forest performing comparably well.
+Using repeated stratified 5-fold cross-validation on the training set (5 folds × 20 repetitions), LASSO and random forest consistently achieved higher and more stable AUCs than the unpenalised logistic model. The CV boxplots show medians close to 0.99 and narrow interquartile ranges for LASSO and random forest, whereas the full logistic regression has a lower median and several low outliers, indicating less stable generalisation (Figure S5, Table S2). Pairwise DeLong and McNemar tests found no statistically significant differences between models (all p-values > 0.05), confirming that discrimination and accuracy are very similar across methods; hence our choice of the 1-SE LASSO is driven mainly by sparsity and interpretability (Tables S2–S4).
 
-```{r,echo=FALSE,message=FALSE, warning=FALSE}
+Pairwise DeLong tests for AUC and McNemar tests for accuracy and specificity did not reveal statistically significant differences between models (all p-values > 0.05), reinforcing that predictive performance is very similar. Given this near-equivalence, the 1-SE LASSO was retained as the final model because it provides a much sparser and more interpretable set of predictors with essentially no loss in discrimination (Tables S2–S4).
+
+For the final LASSO model ($\lambda_{1se}$), we also examined clinically relevant probability cut-offs. The Youden index suggested an optimal threshold of 0.366, at which test-set accuracy increased from 0.965 (fixed cut-off 0.5) to 0.982 and sensitivity from 0.936 to 0.979, while specificity remained $\approx$ 0.985 (Table S5). The predicted probabilities from the final LASSO model were strongly bimodal, with most benign lesions near 0 and most malignant lesions near 1, and very few intermediate cases (Figure S7). This sharp separation is consistent with the high AUC and suggests that performance is robust to moderate changes in the decision threshold.
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include = FALSE}
 #repeat stratified 5-fold CV comparison among 3 models
 set.seed(625)
 K <- 5
@@ -610,7 +542,6 @@ cv_summary |>
 
 ```
 
-The box plot shows the distribution of cross-validated AUC across the 100 stratified 5-fold CV splits. LASSO at $\lambda_{1se}$ and the random-forest model both achieve very high AUCs, with medians close to 0.99 and very narrow interquartile ranges, indicating stable discrimination across resamples. In contrast, the full logistic regression has a lower median AUC and several lower outlying values (down to about 0.875–0.940), suggesting less robust generalisation compared with the penalised and nonlinear models.
 ```{r, echo=FALSE, out.width='40%', fig.align='center'}
 library(ggplot2)
 
@@ -621,8 +552,8 @@ theme_bw() +
 xlab("Model") +
 ylab("AUC (repeated 5-fold CV)")
 ```
-Pairwise DeLong tests for AUC showed no statistically significant differences between any pair of models (all p-values $> 0.05$). Similarly, McNemar tests for overall accuracy and for specificity did not detect systematic differences in misclassification patterns across models. Given this near-equivalent predictive performance, we selected the LASSO model with the 1-SE penalty as our final model, because it provides a much sparser and more interpretable set of predictors while achieving accuracy and AUC that are essentially indistinguishable from the less-regularized λ_\text{min} (“weak”) solution.
-```{r, echo=FALSE,message=FALSE, warning=FALSE}
+
+```{r, echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
 library(dplyr)
 library(knitr)
 
@@ -701,7 +632,7 @@ test_mcnemar_specificity <- function(pred1, pred2, truth) {
 }
 ```
 
-```{r,echo=FALSE,message=FALSE, warning=FALSE}
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
 pred_list <- list(
   "Logistic (full)" = pred_full,
   "LASSO (weak)"    = pred_lasso_weak,
@@ -718,8 +649,8 @@ mcnemar_pair <- function(name1, name2, preds, truth) {
   tbl <- table(correct1, correct2)
   tst <- mcnemar.test(tbl)
   
-  n01 <- tbl["FALSE", "TRUE"] #model 1 wrong, model 2 correct
-  n10 <- tbl["TRUE",  "FALSE"] #model 1 correct, model 2 wrong
+  n01 <- tbl["FALSE", "TRUE"] # model 1 wrong, model 2 correct
+  n10 <- tbl["TRUE",  "FALSE"] # model 1 correct, model 2 wrong
   
   data.frame(
     Model1  = name1,
@@ -753,7 +684,7 @@ kable(
 )
 ```
 
-```{r, echo=FALSE}
+```{r, echo=FALSE, include=FALSE}
 # Specificity comparisons
 mcnemar_pair_spec <- function(name1, name2, preds, truth) {
   p1 <- preds[[name1]]
@@ -802,7 +733,6 @@ kable(
 )
 ```
 
-For the final LASSO model (at $\lambda_{1se}$), we next examined alternative probability cut-offs. The Youden index suggested an optimal threshold of 0.366, at which the test-set accuracy increased from 0.965 (fixed cut-off 0.5) to 0.982 and sensitivity from 0.936 to 0.979, while specificity remained essentially unchanged at 0.985. Thus, lowering the cut-off mainly recovers a small number of malignant cases with predicted probabilities between 0.366 and 0.5, without introducing additional false positives.
 ```{r, echo=FALSE, include=FALSE}
 coords_lasso_mid <- coords(
   roc_lasso_mid,
@@ -820,7 +750,7 @@ coords_lasso_mid |>
 th_youden <- as.numeric(coords_lasso_mid["threshold"])
 ```
 
-```{r,echo=FALSE,message=FALSE, warning=FALSE}
+```{r,echo=FALSE,message=FALSE, warning=FALSE, include=FALSE}
 m_lasso_05 <- eval_metrics(prob_lasso_mid, y_test, threshold = 0.5)
 
 # Youden best threshold
@@ -846,8 +776,8 @@ th_compare |>
     booktabs = TRUE
   )
 ```
-The distribution of predicted probabilities from the LASSO model was strongly bimodal, with most benign lesions assigned probabilities close to 0 and most malignant lesions close to 1, and very few observations in the intermediate range. This sharp separation is consistent with the very high AUC and indicates that classification performance is fairly robust to moderate changes in the decision threshold.
-```{r, echo=FALSE, out.width='40%', fig.align='center'}
+
+```{r, echo=FALSE, out.width='40%', fig.align='center', include=FALSE}
 df_prob <- data.frame(
   prob = prob_lasso_mid
 )
@@ -861,9 +791,9 @@ ggplot(df_prob, aes(x = prob)) +
 ```
 
 ## Bootstrap model stability.
-We assessed the stability of test‐set discrimination by repeating the model fitting on 200 bootstrap resamples of the training data and evaluating AUC on the fixed test set. Across resamples, the LASSO model showed the highest and most stable performance (mean AUC $\approx 0.986$, 95% bootstrap CI 0.979–0.990), followed by the random forest (mean AUC $\approx 0.977$, 95% CI 0.971–0.984). The full logistic regression had a lower mean AUC ($\approx 0.957$) and a much wider interval (95% CI 0.902–0.989), indicating greater variability and less stable generalisation. The boxplots illustrate that the LASSO distribution is tightly concentrated at the upper end of the AUC scale, whereas the logistic model exhibits substantial dispersion with some clearly underperforming resamples.
+We assessed test‐set stability by repeating model fitting on 200 bootstrap resamples of the training data and re-estimating AUC on the fixed test set (Figure S6). Across resamples, the LASSO model showed the highest and most stable discrimination (mean AUC $\approx$ 0.986, 95% bootstrap CI 0.979–0.990), followed by the random forest ($\approx$ 0.977, 95% CI 0.971–0.984). The full logistic regression had a lower mean AUC ($\approx$ 0.957) and a much wider interval (95% CI 0.902–0.989), indicating less reliable generalisation.
 
-```{r, echo = FALSE, message=FALSE, warning=FALSE}
+```{r, echo = FALSE, message=FALSE, warning=FALSE, include=FALSE}
 #Model Stability via Bootstrap CIs
 B <- 200
 
@@ -949,7 +879,7 @@ boot_summary |>
   )
 ```
 
-```{r, echo=FALSE, out.width='40%', fig.align='center'}
+```{r, echo=FALSE, out.width='35%', fig.align='center'}
 # Bootstrap AUC boxplot
 boot_res_long <- boot_res %>%
   select(-b) %>%
@@ -960,10 +890,13 @@ ggplot(boot_res_long, aes(x = Model, y = AUC)) +
   coord_flip() +
   theme_bw()
 ```
-## Stability of Variable Selection
-Using 200 bootstrap resamples of the training set, we examined how often each predictor was selected by the LASSO model. Several features showed very high selection stability: radius_worst, texture_worst and symmetry_worst were retained in 96%, 92% and 90% of the bootstrap fits, respectively, and concave.points_worst and smoothness_worst also appeared in ≥84% of the resamples. In contrast, variables such as area_mean, radius_mean and perimeter_worst were selected in ≤7% of the fits. This pattern suggests that a small subset of “worst”-level shape and texture descriptors forms a very stable signal for malignancy, whereas several of the mean- and area-based measures contribute little beyond sampling noise.
 
-```{r, echo=FALSE}
+
+## Stability of Variable Selection
+Using the same 200 bootstrap samples, we recorded LASSO selection frequencies for each predictor (Table S7). Radius_worst, texture_worst and symmetry_worst were
+selected in $\geq 90\%$ of fits, and concave-point and smootheness "worst" features in $\geq 80\%$, whereas most mean and area measures were chosen in < 10% of fits. Adding 10% and 30% multiplicative Gaussian noise to the ten most influential predictors reduced the mean test AUC only slightly ($\approx$ 0.988 and $\approx$ 0.986, respectively; Table S8), indicating that discrimination and selected markers are robust to moderate measurement error.
+
+```{r, echo=FALSE, include=FALSE}
 # Frequency of LASSO variables been chosen
 lasso_freq <- sort(table(unlist(lasso_selected)) / length(lasso_selected),
                    decreasing = TRUE)
@@ -994,7 +927,6 @@ knitr::kable(
 
 ```
 
-To assess robustness against measurement error, we perturbed the ten most influential predictors by multiplicative Gaussian noise. When 10% noise (SD = 0.10) was added to the training set and the LASSO model was re-fitted in 100 replicates, the test-set AUC remained essentially unchanged (mean AUC 0.988, 95% bootstrap range approximately 0.986–0.988), indicating that moderate noise in the covariates does not materially degrade discrimination. When a stronger 30% noise (SD = 0.30) was applied directly to the test set while keeping the fitted model fixed, the mean AUC decreased only slightly to about 0.986, with a 95% range of roughly 0.982–0.990. Overall, the LASSO classifier appears highly robust to realistic levels of measurement error in the imaging features.
 ```{r, echo=FALSE, warning=FALSE, message=FALSE}
 #Add measurement noise
 top10_feats <- c("texture_worst", "concave.points_worst", "symmetry_worst", 
@@ -1056,7 +988,7 @@ for (b in 1:B_noise) {
 auc_noise_test  <- auc_noise
 ```
 
-```{r, echo=FALSE, message=FALSE, warning=FALSE}
+```{r, echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
 noise_summary <- bind_rows(
   tibble(
     Scenario = "10% noise on training predictors",
@@ -1093,7 +1025,7 @@ kable(
 ```
 
 ## Missing data and Imputation
-We further evaluated the robustness of the final LASSO model to missing predictors by introducing about 10% missingness (5% MCAR + 5% MAR depending on radius_worst). Across all missing-data strategies, test-set accuracy remained unchanged at 0.965. AUC decreased only slightly from 0.988 in the full-data analysis to 0.986–0.986 after complete-case analysis, mean imputation, or MICE, with virtually identical performance among the three strategies.
+To evaluate the impact of missing predictors, we introduced $\approx$ 10% artificial missingness (5% MCAR and about 5% MAR depending on radius_worst) and compared three strategies: complete-case analysis, mean imputation and single-dataset MICE (Table 2). All three gave very similar performance, with test accuracy around 0.96 and AUC $\approx$ 0.986–0.988, suggesting that the final LASSO model is insensitive to modest, realistic patterns of missing data.
 
 ```{r, echo=FALSE, warning=FALSE, message=FALSE}
 #Missing data, Complete case/Mean/MICE
@@ -1206,8 +1138,8 @@ miss_perf |>
   )
 ```
 
-We then derived a clinically oriented threshold for the final LASSO model by requiring at least 95% sensitivity. On the test set this corresponded to a probability cutoff of around 0.37, yielding sensitivity 0.979, specificity 0.985 and overall accuracy 0.982. Thus even when prioritizing detection of malignant cases, the model retained very high specificity and accuracy.
-```{r, echo=FALSE, warning=FALSE, message=FALSE}
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE, include=FALSE}
 # Clinical Thresholding
 # take 95% sensitivity as corresponding threshold
 roc_df <- data.frame(
@@ -1241,7 +1173,8 @@ knitr::kable(
 )
 
 ```
-To evaluate potential clinical utility, we performed decision-curve analysis for the final LASSO model. Across threshold probabilities between 0.05 and 0.50, the net-benefit curve of the LASSO model lies consistently above both the “treat all” and “treat none” strategies. This indicates that using the predicted probabilities to decide whom to treat would lead to more true positives with fewer unnecessary treatments than simply treating everyone or treating no one, over a wide range of clinically plausible risk thresholds.
+## Clinical utility
+Clinical usefulness was examined using decision-curve analysis for threshold probabilities between 0.05 and 0.50. Across this range, the LASSO net-benefit curve lay consistently above both “treat all’’ and “treat none’’, indicating more true positives with fewer unnecessary treatments. A clinically motivated cut-off enforcing at least 95% sensitivity corresponded to a predicted-risk threshold of $\approx 0.366$ and still achieved high specificity ($\approx$ 0.985) and accuracy ($\approx$ 0.98; Table S9), showing that prioritising sensitivity need not greatly compromise overall performance.
 ```{r, echo=FALSE, warning=FALSE,out.width='40%', fig.align='center'}
 decision_curve_stats <- function(prob, y, pt) {
   pred <- prob >= pt
@@ -1278,12 +1211,8 @@ ggplot(dec_long, aes(x = pt, y = NB, color = strategy)) +
 
 ```
 # Conclusions
-In this project we developed and compared several statistical learning models for breast cancer diagnosis based on the Wisconsin biopsy features. Penalised logistic regression and a parsimonious LASSO model achieved excellent discrimination on the independent test set (AUC ≈ 0.99, accuracy ≈ 0.97), with performance comparable to or slightly better than unpenalised logistic regression and random forests.
+In this project we developed and compared several statistical learning models for breast cancer diagnosis using the Wisconsin biopsy data. All models showed excellent discrimination, but a penalised logistic regression with an L1 penalty at the 1-SE tuning value offered the best trade-off between accuracy and sparsity, achieving test AUC $\approx$ 0.99 and accuracy $\approx$ 0.97 with only eight morphologic predictors. Bootstrap resampling, repeated cross-validation and sensitivity analyses with added measurement error and simulated missingness all yielded very similar AUCs, indicating that both performance and variable selection are stable to moderate perturbations of the data and to common imputation strategies.
 
-Using 10-fold cross-validation, bootstrap resampling and repeated stratified 5-fold CV, we found that the LASSO model with the 1-SE penalty provides a favourable balance between predictive accuracy and model sparsity. It reduces the full set of predictors to a small subset of morphologic features while maintaining essentially no loss in AUC. Bootstrap selection frequencies further suggest that several predictors (e.g. radius_worst, texture_worst) are consistently informative, supporting their biological relevance. Model performance was robust to moderate measurement noise and to the introduction of realistic missing data patterns, with mean- and MICE-imputation yielding accuracy and AUC very similar to the complete-data analysis.
-
-From a clinical perspective, flexible thresholding of the final LASSO model allows one to prioritise sensitivity without sacrificing much specificity. For example, choosing a cut-off that achieves ≥95% sensitivity still yields specificity around 0.98 and accuracy above 0.98 on the test set. Decision-curve analysis shows that across a wide range of threshold probabilities (0.05–0.50), using the LASSO predictions provides higher net benefit than “treat all” or “treat none”, indicating potential utility for guiding diagnostic decisions.
-
-Our study is limited by the use of a single retrospective dataset and internal validation only; external validation in independent cohorts and prospective evaluation of clinical impact are needed. Nevertheless, the results suggest that a sparse, penalised logistic model can deliver highly accurate and stable breast cancer risk predictions while remaining interpretable and practical for clinical implementation.
+From a clinical standpoint, the LASSO model also supports flexible risk thresholding: enforcing a sensitivity of about 95% still yields high specificity ($\approx$ 0.98) and accuracy (> 0.98), and decision-curve analysis shows higher net benefit than “treat all’’ or “treat none’’ across a wide range of clinically plausible risk thresholds. The main limitation of this study is the use of a single retrospective cohort with internal validation only; external validation in independent populations and prospective evaluation of clinical impact are needed. Nevertheless, our findings suggest that a sparse, penalised logistic model can provide accurate, robust and interpretable tools for breast cancer risk prediction that are suitable for clinical implementation.
 
 # Refernces
